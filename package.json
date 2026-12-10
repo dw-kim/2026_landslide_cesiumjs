@@ -1,0 +1,24 @@
+{
+  "name": "hallasan-landslide-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "한라산 산사태·낙석 감시 예보 시스템 (CesiumJS)",
+  "scripts": {
+    "dev": "node server.js --dev",
+    "start": "node server.js",
+    "offline:check": "node scripts/offline-check.js",
+    "offline:build": "node scripts/offline-build.js",
+    "offline:auto": "node scripts/offline-build.js --auto"
+  },
+  "dependencies": {
+    "cesium": "1.124.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "geotiff": "^3.0.5",
+    "jpeg-js": "^0.4.4",
+    "proj4": "^2.23.0"
+  }
+}

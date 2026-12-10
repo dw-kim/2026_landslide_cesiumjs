@@ -1,0 +1,9 @@
+출처 (생성 2026-12-10 · 범위 126.1, 33.1, 127, 33.62)
+
+https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/BB/2019/10/S2A_52SBB_20191010_1_L2A/TCI.tif
+https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/BC/2019/10/S2A_52SBC_20191010_1_L2A/TCI.tif
+https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CB/2020/11/S2A_52SCB_20201113_1_L2A/TCI.tif
+https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CC/2024/4/S2B_52SCC_20240401_1_L2A/TCI.tif
+
+Contains modified Copernicus Sentinel data
+밝기 보정(gamma): 1.8

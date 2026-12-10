@@ -1,0 +1,134 @@
+{
+ "tilejson": "2.1.0",
+ "name": "hallasan-local-terrain",
+ "version": "1.0.0",
+ "format": "heightmap-1.0",
+ "scheme": "tms",
+ "tiles": [
+  "{z}/{x}/{y}.terrain?v={version}"
+ ],
+ "projection": "EPSG:4326",
+ "bounds": [
+  -180,
+  -90,
+  180,
+  90
+ ],
+ "minzoom": 0,
+ "maxzoom": 13,
+ "attribution": "DEM: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA",
+ "available": [
+  [
+   {
+    "startX": 0,
+    "startY": 0,
+    "endX": 1,
+    "endY": 0
+   }
+  ],
+  [
+   {
+    "startX": 3,
+    "startY": 1,
+    "endX": 3,
+    "endY": 1
+   }
+  ],
+  [
+   {
+    "startX": 6,
+    "startY": 2,
+    "endX": 6,
+    "endY": 2
+   }
+  ],
+  [
+   {
+    "startX": 13,
+    "startY": 5,
+    "endX": 13,
+    "endY": 5
+   }
+  ],
+  [
+   {
+    "startX": 27,
+    "startY": 10,
+    "endX": 27,
+    "endY": 10
+   }
+  ],
+  [
+   {
+    "startX": 54,
+    "startY": 21,
+    "endX": 54,
+    "endY": 21
+   }
+  ],
+  [
+   {
+    "startX": 108,
+    "startY": 43,
+    "endX": 109,
+    "endY": 43
+   }
+  ],
+  [
+   {
+    "startX": 217,
+    "startY": 87,
+    "endX": 218,
+    "endY": 87
+   }
+  ],
+  [
+   {
+    "startX": 435,
+    "startY": 175,
+    "endX": 436,
+    "endY": 175
+   }
+  ],
+  [
+   {
+    "startX": 870,
+    "startY": 350,
+    "endX": 873,
+    "endY": 351
+   }
+  ],
+  [
+   {
+    "startX": 1741,
+    "startY": 700,
+    "endX": 1746,
+    "endY": 703
+   }
+  ],
+  [
+   {
+    "startX": 3482,
+    "startY": 1400,
+    "endX": 3492,
+    "endY": 1406
+   }
+  ],
+  [
+   {
+    "startX": 6965,
+    "startY": 2801,
+    "endX": 6985,
+    "endY": 2813
+   }
+  ],
+  [
+   {
+    "startX": 13930,
+    "startY": 5602,
+    "endX": 13971,
+    "endY": 5626
+   }
+  ]
+ ]
+}
