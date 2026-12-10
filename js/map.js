@@ -160,6 +160,8 @@
     ICONS.ring = ringIcon();
 
     drawAreaOutline();
+    drawRoads();
+    drawTrails();
     addControlCenter();
     LS.engine.sites.forEach(addSite);
     LS.engine.nodes.forEach(addNode);
@@ -280,6 +282,89 @@
     return out;
   }
 
+  /* ---------------- 도로 (1100도로·5·16도로·진입로) ---------------- */
+  const ROAD_COLOR = '#f0a830';
+  function drawRoads() {
+    const v = M.viewer;
+    LS.ROADS.forEach((r) => {
+      const path = r.points.map((p) => [p.lon, p.lat]);
+      const main = r.kind === 'main';
+      drapeLater(v.entities.add({
+        id: 'road:' + r.id,
+        polyline: {
+          // 도로 = 황색(앰버). 탐방로(파랑·보라·분홍), 통제(빨강), 전송 경로(하늘색)와 구분
+          positions: C.Cartesian3.fromDegreesArray(path.flat()), clampToGround: true, width: main ? 6 : 3.5,
+          material: new C.PolylineOutlineMaterialProperty({
+            color: C.Color.fromCssColorString(ROAD_COLOR).withAlpha(main ? 0.95 : 0.8),
+            outlineColor: C.Color.fromCssColorString('#2a1a00').withAlpha(0.9), outlineWidth: 1.5,
+          }),
+          depthFailMaterial: C.Color.fromCssColorString(ROAD_COLOR).withAlpha(0.25),
+        },
+      }), path, 8, 40);
+      if (!main) return;
+      const k = r.labelAt ?? Math.floor((r.points.length - 1) / 2), a = r.points[k], b = r.points[k + 1];
+      const mid = [(a.lon + b.lon) / 2, (a.lat + b.lat) / 2];
+      pinLater(v.entities.add({
+        id: 'road:' + r.id + ':label', position: C.Cartesian3.fromDegrees(mid[0], mid[1], 40),
+        label: {
+          text: r.name, font: '700 12px sans-serif', fillColor: C.Color.fromCssColorString('#2a1a00'),
+          showBackground: true, backgroundColor: C.Color.fromCssColorString(ROAD_COLOR).withAlpha(0.92), backgroundPadding: new C.Cartesian2(7, 4),
+          heightReference: C.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          distanceDisplayCondition: new C.DistanceDisplayCondition(0, 45000), pixelOffset: new C.Cartesian2(0, -10),
+        },
+      }), mid[0], mid[1], 40);
+    });
+  }
+
+  /* ---------------- 탐방로 (7개 코스) ---------------- */
+  function drawTrails() {
+    const v = M.viewer;
+    const siteShelters = new Set(LS.SITES.map((s) => s.shelter && s.shelter.name).filter(Boolean));
+    const seen = new Set();
+    LS.TRAILS.forEach((t) => {
+      const path = t.points.map((p) => [p.lon, p.lat]);
+      const col = C.Color.fromCssColorString(t.color);
+      drapeLater(v.entities.add({
+        id: 'trail:' + t.id,
+        polyline: {
+          positions: C.Cartesian3.fromDegreesArray(path.flat()), clampToGround: true, width: 4,
+          material: new C.PolylineOutlineMaterialProperty({ color: col, outlineColor: C.Color.fromCssColorString('#06122a').withAlpha(0.8), outlineWidth: 1 }),
+          depthFailMaterial: col.withAlpha(0.3),
+        },
+      }), path, 8, 25);
+      // 코스 이름 (경로 가운데)
+      const k = Math.floor((t.points.length - 1) / 2), a = t.points[k], b = t.points[Math.min(k + 1, t.points.length - 1)];
+      const mid = [(a.lon + b.lon) / 2, (a.lat + b.lat) / 2];
+      pinLater(v.entities.add({
+        id: 'trail:' + t.id + ':label', position: C.Cartesian3.fromDegrees(mid[0], mid[1], 40),
+        label: {
+          text: t.name, font: '700 12px sans-serif', fillColor: C.Color.WHITE,
+          showBackground: true, backgroundColor: col.withAlpha(0.85), backgroundPadding: new C.Cartesian2(7, 4),
+          heightReference: C.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          distanceDisplayCondition: new C.DistanceDisplayCondition(0, 45000), pixelOffset: new C.Cartesian2(0, -10),
+        },
+      }), mid[0], mid[1], 40);
+      // 주요 지점 (안내소·대피소·분기점·정상). 구역 대피소로 이미 표시된 곳은 제외
+      t.points.filter((p) => p.kind && !seen.has(p.name) && !siteShelters.has(p.name)).forEach((p) => {
+        seen.add(p.name);
+        pinLater(v.entities.add({
+          id: 'wp:' + t.id + ':' + p.name, position: C.Cartesian3.fromDegrees(p.lon, p.lat, 20),
+          point: {
+            pixelSize: p.kind === 'summit' ? 9 : 7, color: col, outlineColor: C.Color.WHITE, outlineWidth: 1.5,
+            heightReference: C.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            distanceDisplayCondition: new C.DistanceDisplayCondition(0, 30000),
+          },
+          label: {
+            text: `${p.name}${p.elev ? ` (${p.elev.toLocaleString()}m)` : ''}`, font: '11px sans-serif', pixelOffset: new C.Cartesian2(0, -14),
+            fillColor: C.Color.fromCssColorString('#e6f0ff'), outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE,
+            heightReference: C.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            distanceDisplayCondition: new C.DistanceDisplayCondition(0, 14000),
+          },
+        }), p.lon, p.lat, 20);
+      });
+    });
+  }
+
   /* ---------------- 감시 권역 외곽선 ---------------- */
   function drawAreaOutline() {
     const pts = LS.SITES.map((s) => [s.lon, s.lat]);
@@ -388,8 +473,9 @@
     }), site.lon, site.lat, 30));
     // 통제 구간 (도로·탐방로)
     (site.closures || []).forEach((cl, i) => {
+      // 탐방로·도로 선이 이미 그려져 있으므로 통제 구간은 통제될 때만 덧그림 (경로 없는 구간만 평소 노란 선)
       ents.push(drapeLater(v.entities.add({
-        id: `closure:${site.id}:${i}`,
+        id: `closure:${site.id}:${i}`, show: !cl.trail && !cl.road,
         polyline: {
           positions: C.Cartesian3.fromDegreesArray(cl.path.flat()), clampToGround: true,
           width: 5,
@@ -397,6 +483,20 @@
           depthFailMaterial: C.Color.fromCssColorString('#ffe08a').withAlpha(0.3),
         },
       }), cl.path, 12));
+      // 통제 중 표지 (구간 가운데) — 통제될 때만 표시
+      const k = Math.floor((cl.path.length - 1) / 2), pa = cl.path[k], pb = cl.path[Math.min(k + 1, cl.path.length - 1)];
+      const mid = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
+      ents.push(pinLater(v.entities.add({
+        id: `closurelbl:${site.id}:${i}`, show: false,
+        position: C.Cartesian3.fromDegrees(mid[0], mid[1], 60),
+        label: {
+          text: `⛔ 통제 · ${cl.name}`, font: '700 13px sans-serif', fillColor: C.Color.WHITE,
+          showBackground: true, backgroundColor: C.Color.fromCssColorString('#c81e1e').withAlpha(0.92),
+          backgroundPadding: new C.Cartesian2(8, 5), pixelOffset: new C.Cartesian2(0, -12),
+          heightReference: C.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          distanceDisplayCondition: new C.DistanceDisplayCondition(0, 30000),
+        },
+      }), mid[0], mid[1], 60));
     });
     // 대피소 + 대피 안내선
     if (site.shelter) {
@@ -440,7 +540,7 @@
     const get = (id) => v.entities.getById(id);
     for (const site of LS.engine.sites) {
       const L = site.risk.level;
-      const key = `${L.key}|${site.closed ? 1 : 0}|${site.evacuated ? 1 : 0}`;
+      const key = `${L.key}|${site.closed ? 1 : 0}|${site.evacuated ? 1 : 0}|${site.closeReason ? site.closeReason.short : ''}`;
       if (site._mapKey === key) continue;
       site._mapKey = key;
       const col = C.Color.fromCssColorString(L.color);
@@ -449,12 +549,28 @@
       const beam = get('beam:' + site.id); if (beam) beam.cylinder.material = col.withAlpha(0.55);
       const zone = get('zone:' + site.id); if (zone) zone.ellipse.material = col.withAlpha(0.22);
       const pulse = get('pulse:' + site.id); if (pulse) pulse.show = L.key >= 3;
-      (site.closures || []).forEach((_, i) => {
+      (site.closures || []).forEach((cl, i) => {
         const e = get(`closure:${site.id}:${i}`); if (!e) return;
-        e.polyline.width = site.closed ? 9 : 5;
-        const cc = site.closed ? C.Color.fromCssColorString('#ff4d4f') : C.Color.fromCssColorString('#ffe08a').withAlpha(0.75);
-        e.polyline.material = new C.PolylineGlowMaterialProperty({ glowPower: 0.3, color: cc });
-        e.polyline.depthFailMaterial = cc.withAlpha(0.3);
+        e.show = (!cl.trail && !cl.road) || !!site.closed;
+        if (site.closed) {
+          // 통제: 굵은 빨간 선 + 흰 테두리 (어두운 지도에서도 또렷하게)
+          e.polyline.width = 12;
+          e.polyline.material = new C.PolylineOutlineMaterialProperty({
+            color: C.Color.fromCssColorString('#ff2a2a'), outlineColor: C.Color.WHITE.withAlpha(0.95), outlineWidth: 3,
+          });
+          e.polyline.depthFailMaterial = C.Color.fromCssColorString('#ff2a2a').withAlpha(0.55);
+        } else {
+          const cc = C.Color.fromCssColorString('#ffe08a').withAlpha(0.75);
+          e.polyline.width = 5;
+          e.polyline.material = new C.PolylineGlowMaterialProperty({ glowPower: 0.3, color: cc });
+          e.polyline.depthFailMaterial = cc.withAlpha(0.3);
+        }
+        const lbl = get(`closurelbl:${site.id}:${i}`);
+        if (lbl) {
+          lbl.show = !!site.closed;
+          lbl.label.text = `⛔ 통제 · ${cl.name}${site.closeReason ? `
+사유: ${site.closeReason.short}` : ''}`;
+        }
       });
       const evac = get('evac:' + site.id); if (evac) evac.show = site.evacuated || L.key >= 3;
     }

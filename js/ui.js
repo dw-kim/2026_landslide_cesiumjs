@@ -92,7 +92,7 @@
       const nodes = E.nodes.filter((n) => n.siteId === s.id);
       return `<div class="zone ${s.id === selId ? 'sel' : ''}" data-id="${s.id}" title="${s.id === selId ? '다시 클릭하면 선택 해제' : '클릭하면 이 구역으로 확대합니다'}">
         ${CH.ring(s.risk.score, L.color, { size: 46, text: Math.round(s.risk.score * 100) })}
-        <div><div class="nm">${s.name}</div><div class="sub">${LS.TYPE_LABEL[s.type]} · 센서 ${nodes.filter((n) => n.online).length}/${nodes.length}${s.closed ? ' · <b style="color:#ff8b8b">통제중</b>' : ''}</div></div>
+        <div><div class="nm">${s.name}</div><div class="sub">${LS.TYPE_LABEL[s.type]} · 센서 ${nodes.filter((n) => n.online).length}/${nodes.length}${s.closed ? ` · <b style="color:#ff8b8b">통제중${s.closeReason ? ` (${s.closeReason.short})` : ''}</b>` : ''}</div></div>
         <div class="right">${badge(L)}<span class="fc">6h 예보 ${fl.icon} ${fl.name}</span></div>
       </div>`;
     }).join('');
@@ -122,7 +122,8 @@
     const nodes = E.nodes.filter((n) => n.siteId === s.id);
     $('dTitle').innerHTML = selId ? `${s.name} <em>${s.region}</em>` : `${s.name} <em>자동 표시 · 현재 최고 위험 구역</em>`;
     $('dGauge').innerHTML = CH.ring(s.risk.score, L.color, { size: 108, stroke: 9, text: Math.round(s.risk.score * 100), sub: '복합 위험도' });
-    $('dLevel').innerHTML = `${badge(L)}${s.closed ? '<span class="lv" style="border:1px solid #ff6b6b;color:#ffb3b3">통제중</span>' : ''}${s.evacuated ? '<span class="lv" style="border:1px solid #53c556;color:#bff5c4">대피 발령</span>' : ''}`;
+    $('dLevel').innerHTML = `${badge(L)}${s.closed ? '<span class="lv" style="border:1px solid #ff6b6b;color:#ffb3b3">통제중</span>' : ''}${s.evacuated ? '<span class="lv" style="border:1px solid #53c556;color:#bff5c4">대피 발령</span>' : ''}`
+      + (s.closed && s.closeReason ? `<div class="d-close">⛔ 통제 사유 — ${reasonHtml(s)}</div>` : '');
     $('dSub').textContent = `${LS.TYPE_LABEL[s.type]} · ${s.geology}`;
     const kv = [
       ['사면 안전율(FS)', `${st.fs.toFixed(2)} ${st.fs < 1.0 ? '⚠' : st.fs < 1.2 ? '저하' : ''}`],
@@ -201,6 +202,39 @@
     M.home(1.8);
   }
 
+  /* ---------------- 통제 사유 ----------------
+   * 통제가 걸리는 순간의 판정 근거를 기록해 지도 표지·상세 패널·툴팁·로그에 보여준다.
+   * short: 지도 표지용 한 줄, detail: 근거 목록 */
+  function riskReason(site) {
+    const hold = site.hold && E.simTime.getTime() < site.hold.until ? site.hold : null;
+    if (hold && hold.score >= site.risk.score - 1e-6) {
+      const short = /낙석/.test(hold.reason) ? '낙석 감지' : /gal/.test(hold.reason) ? `지진동 ${site.st.pga.toFixed(0)} gal` : '현장 확인 필요';
+      return { short, detail: [hold.reason] };
+    }
+    const hits = Object.entries(site.risk.cats || {})
+      .filter(([, o]) => o.score != null && o.score >= 0.55)
+      .sort((a, b) => b[1].score - a[1].score)
+      .map(([c, o]) => {
+        const I = LS.INDICATORS[o.top], v = site.values[o.top];
+        return { cat: LS.CATEGORIES[c].name, text: `${I.name} ${v == null ? '—' : v.toFixed(I.digits)}${I.unit}${v != null && v >= I.crit ? ' (위험 임계 초과)' : ' (주의 임계 초과)'}` };
+      });
+    const detail = hits.map((h) => `${h.cat}: ${h.text}`);
+    if (site.st.weak >= 0.2) detail.push(`지진 후 절리 약화 ${Math.round(site.st.weak * 100)}% — 2차 낙석 위험`);
+    if (site.st.fs < 1.2) detail.push(`사면 안전율 ${site.st.fs.toFixed(2)}로 저하`);
+    const short = hits.length ? `${hits.map((h) => h.cat).join('·')} 임계 초과` : `위험 등급 ${site.risk.level.name}`;
+    return { short, detail: detail.length ? detail : [`복합 위험도 ${Math.round(site.risk.score * 100)} → ${site.risk.level.name}`] };
+  }
+  function closeSite(site, by, reason) {
+    site.closed = true; site.closedBy = by === 'quake' ? 'quake' : null;
+    site.closeReason = { by, ...reason, at: E.simTime.getTime() };
+  }
+  function openSite(site) { site.closed = false; site.closedBy = null; site.closeReason = null; }
+  const BY_LABEL = { auto: '자동 통제', quake: '지진 긴급 통제', manual: '수동 통제' };
+  function reasonHtml(s) {
+    const r = s.closeReason; if (!r) return '';
+    return `<b>${BY_LABEL[r.by]}</b> · ${CH.hhmm(r.at)}부터<br>${r.detail.map((d) => `· ${d}`).join('<br>')}`;
+  }
+
   /* ---------------- 경보 흐름 ---------------- */
   function onLevel({ site, prev, now }) {
     const up = now.key > prev.key;
@@ -208,8 +242,9 @@
     if (!up) return;
     if (now.key >= 2) log('자동 알림', `${site.name} 담당자 SMS·앱 푸시 발송 (현장 점검 요청)`, '#46e0ff');
     if (now.key >= 3 && (site.closures || []).length && !site.closed) {
-      site.closed = true;
-      log('자동 통제', `${site.closures.map((c) => c.name).join(', ')} 통제 개시`, '#f18a59');
+      const r = riskReason(site);
+      closeSite(site, 'auto', r);
+      log('자동 통제', `${site.closures.map((c) => c.name).join(', ')} 통제 개시 — 사유: ${r.detail.join(', ')}`, '#f18a59');
     }
     if (now.key >= 3 && site.shelter) log('대피 준비', `${site.name} → ${site.shelter.name} 대피 경로 표시`, '#53c556');
     if (now.key >= 4) {
@@ -229,7 +264,10 @@
       banner(`≋ 규모 ${q.M.toFixed(1)} 지진 감지 — 낙석 위험 구역 통제 · 대피 요령 보기 ▸`, 12000, showGuide);
       impacts.filter((i) => i.pga >= 25 && i.site.type !== 'soil').forEach((i) => {
         if (!i.site.closed && (i.site.closures || []).length) {
-          i.site.closed = true; i.site.closedBy = 'quake';
+          closeSite(i.site, 'quake', {
+            short: `지진 M${q.M.toFixed(1)} · ${i.pga.toFixed(0)} gal`,
+            detail: [`규모 ${q.M.toFixed(1)} 지진, 이 구역 지진동 ${i.pga.toFixed(0)} gal`, '여진·추가 낙석 위험 — 안전점검 완료 전 출입 금지'],
+          });
           log('긴급 통제', `${i.site.closures.map((c) => c.name).join(', ')} — 여진·추가 낙석 위험, 안전점검 완료 전 출입 금지`, '#f18a59');
         }
       });
@@ -260,7 +298,7 @@
     if (['site', 'beam'].includes(kind)) select(rest, true);
     else if (['zone', 'pulse'].includes(kind)) { if (rest !== selId) select(rest, true); }
     else if (['shelter', 'rep', 'evac'].includes(kind)) select(rest, false);
-    else if (kind === 'closure') select(rest.split(':')[0], false);
+    else if (kind === 'closure' || kind === 'closurelbl') select(rest.split(':')[0], false);
     else if (kind === 'node' || kind === 'link') showNode(E.nodes.find((n) => n.id === rest));
   };
   M.onHover = (id, pos) => {
@@ -276,9 +314,24 @@
       const s = E.sites.find((x) => x.id === rest); html = `<b>대피소</b> ${s.shelter.name}`;
     } else if (kind === 'rep') {
       html = `<b>무선 중계기</b><br><span class="mut">현장 센서 수신 → 관제실 전송</span>`;
-    } else if (kind === 'closure') {
+    } else if (kind === 'closure' || kind === 'closurelbl') {
       const s = E.sites.find((x) => x.id === rest.split(':')[0]);
-      html = `<b>${s.closures[+rest.split(':')[1]].name}</b><br><span class="mut">${s.closed ? '현재 통제중' : '통제 대상 구간'}</span>`;
+      html = `<b>${s.closures[+rest.split(':')[1]].name}</b><br>${s.closed ? `<span style="color:#ff8b8b">현재 통제중</span>${s.closeReason ? `<br><span class="mut">${reasonHtml(s)}</span>` : ''}` : '<span class="mut">통제 대상 구간</span>'}`;
+    } else if (kind === 'road') {
+      const r = LS.road(rest.split(':')[0]); if (!r) return;
+      const cls = E.sites.flatMap((s) => (s.closures || []).filter((c) => c.road === r.id).map((c) => ({ s, c })));
+      html = `<b>${r.name}</b> <span class="mut">${r.points[0].name} → ${r.points[r.points.length - 1].name}</span>` +
+        cls.map(({ s, c }) => s.closed
+          ? `<br><span style="color:#ff6b6b">⛔ 통제중: ${c.name}${s.closeReason ? ` (${s.closeReason.short})` : ''}</span>`
+          : `<br><span class="mut">통제 대상: ${c.name}</span>`).join('');
+    } else if (kind === 'trail' || kind === 'wp') {
+      const t = LS.trail(rest.split(':')[0]); if (!t) return;
+      const p = kind === 'wp' ? t.points.find((x) => x.name === rest.split(':').slice(1).join(':')) : null;
+      const closed = E.sites.filter((s) => s.closed).flatMap((s) => (s.closures || []).filter((c) => c.trail === t.id).map((c) => c.name));
+      const end = t.points[t.points.length - 1].name;
+      html = (p ? `<b>${p.name}</b>${p.elev ? ` ${p.elev.toLocaleString()}m` : ''}<br>` : '') +
+        `<b>${t.name}</b> <span class="mut">${t.km}km · ${t.points[0].name} → ${end}${t.summit ? ' (백록담 정상 등반 가능)' : ''}</span>` +
+        (closed.length ? `<br><span style="color:#ff6b6b">⛔ 통제중: ${closed.join(', ')}</span>` : '');
     }
     if (html) { CH.showTip(pos.x, pos.y + 70, html); $('tooltip').dataset.src = 'map'; }
   };
@@ -353,7 +406,7 @@
   E.bus.addEventListener('quakeStop', ({ detail: d }) => {
     M.clearQuakes();
     const reopened = E.sites.filter((s) => s.closedBy === 'quake');
-    reopened.forEach((s) => { s.closed = false; s.closedBy = null; });
+    reopened.forEach(openSite);
     $('banner').hidden = true;
     log('지진 종료', `여진 ${d.cancelled}건 취소 · 지진 영향 해제${reopened.length ? ` · 통제 해제: ${reopened.map((s) => s.name).join(', ')}` : ''}`, '#46e0ff');
   });
@@ -368,8 +421,14 @@
     toast('담당자 알림을 발송했습니다 (시뮬레이션)');
   };
   $('btnClose').onclick = () => {
-    const s = sel(); s.closed = !s.closed; s.closedBy = null;
-    log(s.closed ? '통제 실시' : '통제 해제', `${s.name}${(s.closures || []).length ? ' — ' + s.closures.map((c) => c.name).join(', ') : ''}`, s.closed ? '#f18a59' : '#46e0ff');
+    const s = sel();
+    if (s.closed) openSite(s);
+    else {
+      // 수동 통제: 관제 담당자 판단 + 그 시점의 계측 근거를 함께 기록
+      const r = riskReason(s);
+      closeSite(s, 'manual', { short: '관제실 판단', detail: ['관제 담당자 판단에 따른 통제', ...(s.risk.level.key >= 1 ? r.detail : [])] });
+    }
+    log(s.closed ? '통제 실시' : '통제 해제', `${s.name}${(s.closures || []).length ? ' — ' + s.closures.map((c) => c.name).join(', ') : ''}${s.closed ? ' · 사유: 관제실 판단' : ''}`, s.closed ? '#f18a59' : '#46e0ff');
     renderAll();
   };
   $('btnEvac').onclick = () => {
@@ -379,7 +438,7 @@
     renderAll();
   };
   $('btnInspect').onclick = () => {
-    const s = sel(); E.inspect(s); s.closed = false; s.closedBy = null; s.evacuated = false;
+    const s = sel(); E.inspect(s); openSite(s); s.evacuated = false;
     log('점검 완료', `${s.name} 현장 안전점검 완료 — 통제 해제, 변위계 영점 재설정`, '#0aac23');
     renderAll();
   };

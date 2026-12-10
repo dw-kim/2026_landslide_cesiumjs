@@ -294,3 +294,8 @@ body.installing #cesium { cursor: crosshair; }
 
 @media (min-width: 1700px) { .mouse-hint { display: inline; } }
 @media (max-width: 1400px) { :root { --col-w: 320px; } .kpi { min-width: 108px; } .kpi b { font-size: 21px; } }
+
+/* 통제 사유 (상세 패널) */
+.d-close { flex-basis: 100%; margin-top: 2px; padding: 6px 9px; border-left: 3px solid #ff4d4f; background: rgba(200, 30, 30, 0.14);
+  color: #ffd0d0; font-size: 12px; line-height: 1.5; border-radius: 0 4px 4px 0; }
+.d-close b { color: #ff9a9a; }
