@@ -20,6 +20,8 @@ yarn dev         # 개발 모드: 파일 저장 시 브라우저 자동 새로�
 | `yarn offline:check` | 오프라인 준비 상태 점검 |
 | `yarn offline:auto` | 공개 데이터로 오프라인 지도 타일 만들기 (인터넷 필요) |
 | `yarn offline:build` | 직접 받은 DEM·영상으로 오프라인 지도 타일 만들기 |
+| `yarn cctv:setup` | CCTV 영상 변환 도구(MediaMTX·ffmpeg) 받기 (인터넷 필요, 최초 1회) |
+| `yarn cctv` | CCTV 영상 서버 + 가상 카메라 실행 (`yarn dev`와 별도 터미널) |
 
 - 서버를 켜면 같은 네트워크의 다른 PC에서 접속할 주소(`Network:`)도 함께 출력됩니다.
 - 포트가 이미 사용 중이면 안내 메시지가 나옵니다. 그때는 `--port`로 다른 포트를 지정합니다.
@@ -98,7 +100,7 @@ Esri 온라인 타일을 내려받아 오프라인용으로 저장하는 것은 
 | 좌클릭 드래그 | 지도 이동 |
 | 우클릭 드래그 | 회전·기울이기 (가운데 버튼, Ctrl+좌 드래그도 동일) |
 | 휠 | 확대·축소 |
-| 좌클릭 | 구역·센서 선택, 센서 설치 모드에서는 설치 |
+| 좌클릭 | 구역·센서 선택, CCTV 아이콘은 실시간 영상 열기, 센서 설치 모드에서는 설치 |
 
 구역 목록이나 지도 위 구역 마커를 누르면 그 구역으로 확대합니다. 같은 구역을 다시 누르거나 **전체 보기**를 누르면 선택이 풀리고 전체 화면으로 돌아갑니다. 확대한 뒤 카메라가 구역 둘레를 천천히 돌게 하려면 `js/config.js`에서 `siteOrbit: true`로 바꿉니다.
 
@@ -193,6 +195,46 @@ Esri 온라인 타일을 내려받아 오프라인용으로 저장하는 것은 
    - 심각: 대피 경보
 6. **6시간 예보**: 현재 사면 상태를 복제해 강우 예보로 30분 간격 12단계를 적분합니다. 지진은 예측할 수 없으므로 예보에 넣지 않습니다.
 
+## CCTV 실시간 영상 (RTSP)
+
+지도의 카메라 아이콘을 누르면 실시간 영상 창이 열립니다. 브라우저는 RTSP를 직접 재생하지 못하므로, 영상 서버 [MediaMTX](https://github.com/bluenviron/mediamtx)가 RTSP를 WebRTC로 바꿔 줍니다. 지연은 1초 이내입니다.
+
+```
+카메라(RTSP) ──▶ MediaMTX (yarn cctv) ──WebRTC──▶ 브라우저
+                  :8554 RTSP / :8889 WebRTC / :8189 UDP
+```
+
+**실행**
+```bash
+yarn cctv:setup   # 최초 1회: tools/ 에 MediaMTX·ffmpeg 받기 (약 140 MB, 인터넷 필요)
+yarn cctv         # 영상 서버 + 가상 카메라 6대 시작 (yarn dev 와 별도 터미널)
+```
+
+- **가상 카메라**: 실제 카메라가 없어도 시연할 수 있도록 ffmpeg가 위성영상을 비스듬히 내려다보는 화면으로 만들어 `rtsp://<PC 주소>:8554/<카메라ID>`로 송출합니다. 실제 RTSP 카메라와 똑같이 동작하므로 VLC에서도 열립니다. 위성영상은 처음 실행할 때 Esri에서 받아 `tools/cctv/`에 저장하고, 인터넷이 없으면 `offline-data`의 Sentinel-2 영상을 씁니다.
+- **영상 창**: 여러 개(최대 4개)를 띄울 수 있습니다. 제목 줄을 끌어 옮기고, 오른쪽 아래 모서리로 크기를 바꿉니다. 영상을 더블클릭하거나 ⤢를 누르면 크게 보고, Esc를 누르면 닫힙니다. 제목 옆에는 감시 구역의 현재 위험 등급이 표시되고, 하단에는 해상도·프레임·비트레이트·지연(RTT)이 나옵니다.
+- **상태 표시**: 아이콘 색은 시안(실시간), 회청(실제 카메라 대기), 회색(영상 없음)입니다. 영상 서버가 꺼지거나 끊기면 창에 안내가 뜨고 자동으로 다시 연결합니다.
+
+**실제 카메라 연결** — `cctv/cameras.json`에서 `source`를 RTSP 주소로 바꾸고 `yarn cctv`를 다시 실행합니다.
+
+```json
+{ "id": "cam-road516", "name": "5·16도로 성판악 절개지 CCTV", "site": "road516",
+  "lon": 126.6107, "lat": 33.39721, "heading": 308, "fov": 60, "range": 450,
+  "source": "rtsp://admin:password@192.168.0.64:554/Streaming/Channels/101" }
+```
+
+| 항목 | 설명 |
+|---|---|
+| `id` | 영문·숫자·하이픈. 영상 주소에 쓰입니다 |
+| `site` | 연결할 감시 구역 ID (창에 그 구역 위험 등급 표시) |
+| `heading` / `fov` / `range` | 바라보는 방위각(북 0°, 동 90°), 화각, 지도에 그릴 시야 거리(m) |
+| `source` | `"virtual"` 또는 RTSP 주소. 실제 카메라는 누군가 볼 때만 연결합니다 |
+| `rtspTransport` | 선택. 영상이 깨지면 `"tcp"` |
+
+- 카메라 코덱은 **H.264**로 설정합니다. 브라우저의 WebRTC는 H.265를 지원하지 않는 경우가 많습니다.
+- RTSP 주소와 계정은 서버에만 있고 브라우저로는 전달되지 않습니다. 웹 서버는 `/api/cctv`로 위치·방향·상태만 알려 주고, `cctv/`·`tools/` 폴더 접근은 막습니다.
+- 다른 PC에서 볼 때는 영상 서버 PC 방화벽에서 **TCP 8889, UDP 8189**를 엽니다. 영상 서버가 웹 서버와 다른 PC에 있으면 `js/config.js`의 `cctvBase`에 `'http://<영상 서버 주소>:8889'`를 넣습니다.
+- 폐쇄망 PC로 옮길 때는 `tools/` 폴더까지 복사합니다. 가상 카메라 영상은 `tools/cctv/`에 저장된 것을 그대로 씁니다. 인터넷 접속을 아예 시도하지 않으려면 `node scripts/cctv.js --offline`으로 실행합니다.
+
 ## 실제 계측 데이터 연동
 
 `engine.js`의 `sampleNodes()`는 노드마다 `values`를 채웁니다. 이 부분을 실제 수신값(MQTT, LoRa 게이트웨이 API 등)으로 바꾸면 판정·예보·경보·지도 표시는 그대로 동작합니다. 임계값은 `js/data.js`의 `LS.INDICATORS`에서 조정합니다. 실제 운영에서는 현장 계측 이력으로 보정해야 합니다.
@@ -208,7 +250,10 @@ js/engine.js     시뮬레이션, 복합 위험도, 예보, 센서 설치
 js/charts.js     링 게이지, 스파크라인, 예보 차트
 js/map.js        Cesium 3D 지도 표현과 입력
 js/ui.js         패널 렌더링, 경보 흐름, 조작
+js/cctv.js       CCTV 지도 아이콘·시야, 실시간 영상 창 (WebRTC/WHEP)
+cctv/cameras.json  CCTV 목록 (위치·방향·RTSP 주소)
 server.js        개발·운영 서버 (yarn dev / yarn start)
-scripts/         오프라인 준비 점검(offline-check), 지도 타일 변환(offline-build)
+scripts/         오프라인 준비 점검(offline-check), 지도 타일 변환(offline-build), CCTV(cctv-setup, cctv)
+tools/           MediaMTX·ffmpeg·가상 카메라 영상 (yarn cctv:setup 으로 생성, git 제외)
 offline-data/    오프라인 영상·지형 타일 (yarn offline:auto 로 생성)
 ```

@@ -299,3 +299,62 @@ body.installing #cesium { cursor: crosshair; }
 .d-close { flex-basis: 100%; margin-top: 2px; padding: 6px 9px; border-left: 3px solid #ff4d4f; background: rgba(200, 30, 30, 0.14);
   color: #ffd0d0; font-size: 12px; line-height: 1.5; border-radius: 0 4px 4px 0; }
 .d-close b { color: #ff9a9a; }
+
+/* ---------- CCTV 영상 팝업 ---------- */
+.cctv-win {
+  position: fixed; width: 480px; min-width: 320px; max-width: 90vw; padding: 0; z-index: 30;
+  resize: horizontal; overflow: hidden; display: flex; flex-direction: column;
+  box-shadow: 0 0 0 1px rgba(70, 224, 255, 0.15), 0 10px 34px rgba(0, 0, 0, 0.6);
+}
+.cctv-win.flash { animation: cwflash 0.7s ease-out; }
+@keyframes cwflash { 0% { box-shadow: 0 0 0 2px var(--cyan), 0 0 30px rgba(70, 224, 255, 0.8); } }
+.cctv-win.max {
+  left: 50% !important; top: 52% !important; transform: translate(-50%, -50%);
+  width: min(1200px, calc(100vw - 2 * var(--col-w) - 60px), 150vh) !important; resize: none;
+}
+.cw-head {
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; cursor: move; user-select: none;
+  background: linear-gradient(90deg, rgba(47, 157, 255, 0.45), rgba(47, 157, 255, 0.08));
+  border-bottom: 1px solid var(--line);
+}
+.cctv-win.max .cw-head { cursor: default; }
+.cw-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #6b7f99; }
+.cctv-win[data-state="live"] .cw-dot { box-shadow: 0 0 8px #ff4d4f; animation: recblink 1.6s steps(2, start) infinite; }
+.cw-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cw-site { flex: 1; min-width: 0; }
+.cw-lv { font-size: 11px; padding: 1px 6px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+.cw-btns { display: flex; gap: 2px; }
+.cw-btns button, .cw-retry {
+  width: 26px; height: 24px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  background: transparent; border: 1px solid transparent; color: var(--ink-2); font-size: 14px;
+}
+.cw-btns button:hover, .cw-retry:hover { color: var(--cyan); border-color: var(--line); background: rgba(70, 224, 255, 0.08); }
+.cw-btns button[hidden] { display: none; }
+.cw-video { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.cw-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.cw-osd {
+  position: absolute; font: 600 11px/1.35 Consolas, 'D2Coding', monospace; color: #fff; letter-spacing: 0.5px;
+  text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none;
+}
+.cw-osd.tl { left: 10px; top: 8px; }
+.cw-osd.tr { right: 10px; top: 8px; display: flex; align-items: center; gap: 6px; }
+.cw-osd.bl { left: 10px; bottom: 8px; color: rgba(255, 255, 255, 0.75); }
+.cw-osd .rec { width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; animation: recblink 1.6s steps(2, start) infinite; }
+.cctv-win:not([data-state="live"]) .cw-osd .rec { visibility: hidden; animation: none; }
+@keyframes recblink { 50% { opacity: 0.15; } }
+.cw-msg {
+  position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 16px;
+  font-size: 13px; color: var(--ink); background: radial-gradient(circle, rgba(6, 22, 48, 0.85), rgba(0, 0, 0, 0.92));
+}
+.cw-msg[hidden] { display: none; }
+.cw-msg small { display: block; margin-top: 6px; color: var(--ink-2); font-size: 11.5px; line-height: 1.5; }
+.cw-msg code { color: var(--cyan); }
+.cctv-win[data-state="connecting"] .cw-msg::before {
+  content: ''; width: 22px; height: 22px; margin: 0 auto 10px; border-radius: 50%;
+  border: 2px solid rgba(70, 224, 255, 0.25); border-top-color: var(--cyan); animation: cwspin 0.9s linear infinite;
+}
+@keyframes cwspin { to { transform: rotate(360deg); } }
+.cw-foot {
+  display: flex; align-items: center; justify-content: space-between; padding: 3px 6px 3px 10px;
+  font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; border-top: 1px solid var(--line);
+}

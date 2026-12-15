@@ -1,0 +1,21 @@
+{
+  "_설명": [
+    "CCTV 카메라 목록. 이 파일은 브라우저에 그대로 내려가지 않습니다 (서버가 source 를 뺀 목록만 /api/cctv 로 제공).",
+    "source: \"virtual\" = ffmpeg 가상 카메라.  실제 카메라는 \"rtsp://아이디:비밀번호@192.168.0.10:554/stream1\" 처럼 RTSP 주소를 넣습니다.",
+    "heading: 카메라가 바라보는 방위각(북=0, 동=90). fov: 화각(도). range: 지도에 그릴 시야 거리(m).",
+    "server: MediaMTX 포트. 바꾸면 yarn cctv 를 다시 실행하세요."
+  ],
+  "server": {
+    "rtspPort": 8554,
+    "webrtcPort": 8889,
+    "apiPort": 9997
+  },
+  "cameras": [
+    { "id": "cam-baengnokdam", "name": "백록담 화구벽 CCTV", "site": "baengnokdam", "lon": 126.5308, "lat": 33.35971, "heading": 52, "fov": 60, "range": 450, "source": "virtual" },
+    { "id": "cam-yeongsil", "name": "영실기암·병풍바위 CCTV", "site": "yeongsil", "lon": 126.50119, "lat": 33.3513, "heading": 231, "fov": 60, "range": 450, "source": "virtual" },
+    { "id": "cam-tamra", "name": "탐라계곡 CCTV", "site": "tamra", "lon": 126.54403, "lat": 33.40379, "heading": 54, "fov": 60, "range": 450, "source": "virtual" },
+    { "id": "cam-saraoreum", "name": "사라오름 사면 CCTV", "site": "saraoreum", "lon": 126.58224, "lat": 33.37131, "heading": 319, "fov": 60, "range": 450, "source": "virtual" },
+    { "id": "cam-road1100", "name": "1100도로 어리목 절개지 CCTV", "site": "road1100", "lon": 126.47446, "lat": 33.37395, "heading": 132, "fov": 60, "range": 450, "source": "virtual" },
+    { "id": "cam-road516", "name": "5·16도로 성판악 절개지 CCTV", "site": "road516", "lon": 126.6107, "lat": 33.39721, "heading": 308, "fov": 60, "range": 450, "source": "virtual" }
+  ]
+}

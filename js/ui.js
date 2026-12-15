@@ -468,6 +468,7 @@
     srcEl.title = src.label;
     log('지도', `${src.label}${src.kind === 'offline' ? ' — 인터넷 미연결: 저해상도 내장 지도·평면 지형으로 동작 (감시·판정·경보 기능은 정상)' : ''}`, src.kind === 'offline' ? '#fbb315' : '#46e0ff');
     log('시스템', `${LS.REGION.name} ${E.sites.length}개 구역 · 센서 ${E.nodes.length}대 원격 감시 시작 (데모 시뮬레이션 데이터)`, '#46e0ff');
+    if (LS.cctv) LS.cctv.init({ log });
     setInterval(() => { E.tick(); renderAll(); }, 1000);
     window.addEventListener('resize', () => renderDetail());
   })();

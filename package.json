@@ -8,7 +8,9 @@
     "start": "node server.js",
     "offline:check": "node scripts/offline-check.js",
     "offline:build": "node scripts/offline-build.js",
-    "offline:auto": "node scripts/offline-build.js --auto"
+    "offline:auto": "node scripts/offline-build.js --auto",
+    "cctv:setup": "node scripts/cctv-setup.js",
+    "cctv": "node scripts/cctv.js"
   },
   "dependencies": {
     "cesium": "1.124.0"

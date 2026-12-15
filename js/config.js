@@ -34,4 +34,8 @@ window.LS_CONFIG = {
 
   // 구역 선택 시 카메라가 구역 중심을 천천히 회전 (true = 회전, false = 확대만)
   siteOrbit: false,
+
+  /* CCTV 영상 서버(MediaMTX) 주소. 비워두면 http://<지금 접속한 주소>:8889 (cctv/cameras.json 의 webrtcPort)
+   *  영상 서버가 다른 PC에 있거나 리버스 프록시를 쓰면 지정: 예) 'http://192.168.0.20:8889' */
+  cctvBase: '',
 };

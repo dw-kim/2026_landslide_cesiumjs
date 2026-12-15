@@ -954,7 +954,7 @@
       if (preview) { M.viewer.entities.remove(preview); preview = null; }
       const picked = M.viewer.scene.pick(e.endPosition);
       const id = C.defined(picked) && picked.id && typeof picked.id.id === 'string' ? picked.id.id : null;
-      M.viewer.scene.canvas.style.cursor = id && /^(site|node|beam|zone|shelter|rep):/.test(id) ? 'pointer' : '';
+      M.viewer.scene.canvas.style.cursor = id && /^(site|node|beam|zone|shelter|rep|cctv|cctvmast):/.test(id) ? 'pointer' : '';
       if (id && M.onHover) M.onHover(id, e.endPosition); else if (tipEl && tipEl.dataset.src === 'map') { LS.charts.hideTip(); tipEl.dataset.src = ''; }
     }, C.ScreenSpaceEventType.MOUSE_MOVE);
     M.clearPreview = () => { if (preview) { M.viewer.entities.remove(preview); preview = null; } LS.charts.hideTip(); };

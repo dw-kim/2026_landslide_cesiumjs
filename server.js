@@ -8,6 +8,7 @@
  *
  *   /cesium/*        → node_modules/cesium/Build/Cesium (CDN 불필요, 오프라인 동작)
  *   /offline-data/*  → 자체 보유 영상·지형 타일 (인터넷 없는 환경용)
+ *   /api/cctv        → CCTV 목록 + 영상 상태 (cctv/cameras.json, RTSP 주소·계정은 내보내지 않음)
  * ========================================================================= */
 const http = require('http');
 const fs = require('fs');
@@ -65,7 +66,36 @@ function safeJoin(base, rel) {
   const p = path.normalize(path.join(base, rel));
   return p.startsWith(base) ? p : null;
 }
-const BLOCKED = /^(node_modules|scripts|\.git)([\\/]|$)|^server\.js$|^package\.json$|^yarn\.lock$/;
+const BLOCKED = /^(node_modules|scripts|tools|cctv|\.git)([\\/]|$)|^server\.js$|^package\.json$|^yarn\.lock$/i;  // i: Windows는 대소문자 구분 없음 (/CCTV/… 우회 방지)
+
+/* ---------------- CCTV 목록 ----------------
+ * 브라우저에는 위치·방향 정보만 주고 RTSP 주소(계정 포함)는 숨김.
+ * 영상 상태는 이 PC에서 도는 MediaMTX 관리 API(127.0.0.1)에 물어봄 → 'live' | 'idle' | 'down' */
+const CCTV_FILE = path.join(ROOT, 'cctv', 'cameras.json');
+async function cctvList() {
+  let cfg;
+  try { cfg = JSON.parse(fs.readFileSync(CCTV_FILE, 'utf8')); } catch { return { server: 'none', cameras: [] }; }
+  const srv = { webrtcPort: 8889, apiPort: 9997, ...(cfg.server || {}) };
+  let paths = null;
+  try {
+    const r = await fetch(`http://127.0.0.1:${srv.apiPort}/v3/paths/list`, { signal: AbortSignal.timeout(1500) });
+    if (r.ok) paths = Object.fromEntries((await r.json()).items.map((p) => [p.name, p]));
+  } catch { /* 영상 서버 꺼짐 */ }
+  return {
+    server: paths ? 'up' : 'down',
+    webrtcPort: srv.webrtcPort,
+    cameras: (cfg.cameras || []).map((c) => {
+      const virtual = !c.source || c.source === 'virtual';
+      const p = paths && paths[c.id];
+      return {
+        id: c.id, name: c.name, site: c.site || null, lon: c.lon, lat: c.lat,
+        heading: c.heading || 0, fov: c.fov || 60, range: c.range || 400, virtual,
+        status: !paths ? 'down' : p && p.ready ? 'live' : virtual ? 'down' : 'idle',
+        readers: p ? (p.readers || []).length : 0,
+      };
+    }),
+  };
+}
 
 const server = http.createServer((req, res) => {
   let urlPath;
@@ -79,11 +109,15 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const rel = urlPath.replace(/^\/+/, '');
-  if (!urlPath.startsWith('/cesium/') && BLOCKED.test(rel)) { res.writeHead(404); return res.end('Not found'); }
+  if (urlPath === '/api/cctv') {
+    cctvList().then((j) => { res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-cache' }); res.end(JSON.stringify(j)); });
+    return;
+  }
 
   const file = resolvePath(urlPath);
   if (!file) { res.writeHead(403); return res.end(); }
+  // 정규화된 실제 경로로 검사 (/js/../cctv/… 같은 우회 방지)
+  if (!file.startsWith(CESIUM_DIR) && BLOCKED.test(path.relative(ROOT, file))) { res.writeHead(404); return res.end('Not found'); }
 
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
