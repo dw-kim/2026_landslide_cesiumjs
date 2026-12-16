@@ -1,0 +1,54 @@
+# GitHub Pages 배포
+# Pages는 정적 호스팅이라 server.js가 하던 /cesium/* 제공을 대신해,
+# 빌드 시 node_modules/cesium/Build/Cesium 을 _site/cesium 으로 복사한다.
+# (CCTV /api/cctv 는 서버 기능이라 Pages에서는 비활성 — 카메라 아이콘만 표시되지 않음)
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+
+      - name: Install
+        run: yarn install --frozen-lockfile
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp -r index.html css js offline-data _site/
+          cp -r node_modules/cesium/Build/Cesium _site/cesium
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
